@@ -7,6 +7,9 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: v3.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,6 +17,6 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm version 3.0.${{ github.run_number }} --no-git-tag-version --allow-same-version
+      - run: gh release create $env:TAG --draft --target $env:GITHUB_SHA --title $env:TAG --notes "Release $env:TAG"
       - run: npx electron-builder --win --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: gh release edit $env:TAG --draft=false --latest
