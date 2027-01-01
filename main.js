@@ -58,18 +58,52 @@ app.whenReady().then(() => {
   if (app.isPackaged) autoUpdate();
 });
 
-// Checks GitHub Releases at start and hourly, downloads in the background
+// Asks before downloading; the sidebar button keeps the update reachable
+let update = { state: 'idle' };
+function setUpdate(next) {
+  update = next;
+  BrowserWindow.getAllWindows().forEach(w => w.webContents.send('update', update));
+}
+ipcMain.handle('update-state', () => app.isPackaged ? update : null);
+
 function autoUpdate() {
   const { autoUpdater } = require('electron-updater');
-  autoUpdater.on('error', err => console.error('Update failed:', err.message));
-  autoUpdater.on('update-downloaded', async info => {
-    const { response } = await dialog.showMessageBox({
-      message: `Version ${info.version} is ready`, buttons: ['Restart now', 'Later'], cancelId: 1
-    });
-    if (response === 0) autoUpdater.quitAndInstall();
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  let version, asked;
+  const busy = () => ['downloading', 'ready'].includes(update.state);
+  const check = () => busy() || autoUpdater.checkForUpdates().catch(() => {});
+  const download = () => {
+    setUpdate({ state: 'downloading', version, percent: 0 });
+    autoUpdater.downloadUpdate().catch(() => {});
+  };
+  const ask = async (message, yes) => (await dialog.showMessageBox(
+    { message, buttons: [yes, 'Later'], cancelId: 1 })).response === 0;
+
+  autoUpdater.on('update-available', async info => {
+    version = info.version;
+    const mb = Math.ceil((info.files?.[0]?.size || 0) / 1048576);
+    setUpdate({ state: 'available', version, mb });
+    if (asked === version) return;
+    asked = version;
+    if (await ask(`Version ${version} is available (up to ${mb} MB). Download now?`, 'Download')
+        && update.state === 'available') download();
   });
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  autoUpdater.on('update-not-available', () => setUpdate({ state: 'latest' }));
+  autoUpdater.on('download-progress', p =>
+    setUpdate({ state: 'downloading', version, percent: Math.round(p.percent) }));
+  autoUpdater.on('update-downloaded', async () => {
+    setUpdate({ state: 'ready', version });
+    if (await ask(`Version ${version} is ready. Restart now?`, 'Restart')) autoUpdater.quitAndInstall();
+  });
+  autoUpdater.on('error', () => setUpdate({ state: 'error' }));
+  ipcMain.on('update-action', () => {
+    if (update.state === 'available') download();
+    else if (update.state === 'ready') autoUpdater.quitAndInstall();
+    else check();
+  });
   check();
   setInterval(check, 60 * 60 * 1000);
 }
+
 app.on('window-all-closed', () => app.quit());

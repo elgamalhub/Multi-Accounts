@@ -45,7 +45,7 @@ function makePane(a) {
   panes.set(a.id, { pane, view, title });
 }
 
-// Drop the dragged account before the target, or at the end of a group
+// Drop the dragged account after/before the target, or at the end of a group
 function move(group, target) {
   const a = accounts.find(x => x.id === dragged);
   if (!a || a === target) return;
@@ -67,25 +67,74 @@ function show(ids, on) {
   ids.forEach(id => on ? shown.add(id) : shown.delete(id));
   focused = null; saveShown(); render();
 }
+const only = ids => { shown.clear(); show(ids, true); };
+const act = (text, title, fn) => btn(text, title, e => { e.stopPropagation(); fn(); });
+const picked = new Set();
+const collapsed = new Set(JSON.parse(localStorage.collapsed || '[]'));
 
-function row(a, order) {
+let naming = null;
+function askGroup(current, done) {
+  naming = done;
+  $('gname').value = current;
+  $('gdlg').returnValue = '';
+  $('gdlg').showModal();
+}
+$('gdlg').onclose = () => {
+  const name = $('gname').value.trim();
+  if ($('gdlg').returnValue === 'ok' && name) { naming(name); save(); render(); }
+};
+function regroup(ids, name) {
+  accounts.forEach(a => { if (ids.includes(a.id)) a.group = name; });
+}
+
+function updatePane(a, order) {
   if (shown.has(a.id) && !panes.has(a.id)) makePane(a);
   const p = panes.get(a.id);
-  if (p) {
-    p.title.textContent = a.name;
-    p.pane.style.setProperty('--c', a.color);
-    p.pane.style.order = order;   // reorder without reloading the page
-    p.pane.classList.toggle('off', focused ? focused !== a.id : !shown.has(a.id));
-  }
-  const check = el('input', { type: 'checkbox', checked: shown.has(a.id),
-    onchange: () => show([a.id], check.checked) });
-  const label = el('label', {}, check, a.name);
-  label.style.setProperty('--c', a.color);
-  const r = el('div', { className: 'row', draggable: true, style: 'margin-bottom:6px' }, label,
-    btn('✎', 'Edit', () => openForm(a)), btn('✕', 'Delete', () => remove(a)));
+  if (!p) return;
+  p.title.textContent = a.name;
+  p.pane.style.setProperty('--c', a.color);
+  p.pane.style.order = order;   // reorder without reloading the page
+  p.pane.classList.toggle('off', focused ? focused !== a.id : !shown.has(a.id));
+}
+
+// Click: open alone. Ctrl/Cmd+click: select several
+function row(a) {
+  const r = el('div', { className: 'row', draggable: true, title: a.name },
+    el('span', { className: 'av', textContent: a.name.charAt(0).toUpperCase() }),
+    el('span', { className: 'name', textContent: a.name }),
+    act(shown.has(a.id) ? '−' : '◫', shown.has(a.id) ? 'Hide' : 'Add side by side', () => show([a.id], !shown.has(a.id))),
+    act('✎', 'Edit', () => openForm(a)), act('✕', 'Delete', () => remove(a)));
+  r.style.setProperty('--c', a.color);
+  r.classList.toggle('on', shown.has(a.id));
+  r.classList.toggle('picked', picked.has(a.id));
+  r.onclick = e => {
+    if (e.ctrlKey || e.metaKey) {
+      picked.has(a.id) ? picked.delete(a.id) : picked.add(a.id);
+      render();
+    } else { picked.clear(); only([a.id]); }
+  };
   r.ondragstart = () => dragged = a.id;
   droppable(r, a.group || '', a);
   return r;
+}
+
+function header(g, members) {
+  const ids = members.map(a => a.id);
+  const head = el('div', { className: 'row group', title: g + ' (' + ids.length + ')' },
+    el('span', { className: 'av', textContent: '▾' }),
+    el('span', { className: 'name', textContent: g + ' (' + ids.length + ')' }),
+    act('◫', 'Show whole group', () => only(ids)),
+    act('↗', 'Group in new window', () => newWindow(ids)),
+    act('✎', 'Rename group', () => askGroup(g, name => regroup(ids, name))),
+    act('✕', 'Ungroup (keeps accounts)', () => { regroup(ids, ''); save(); render(); }));
+  head.classList.toggle('closed', collapsed.has(g));
+  head.onclick = () => {
+    collapsed.has(g) ? collapsed.delete(g) : collapsed.add(g);
+    localStorage.collapsed = JSON.stringify([...collapsed]);
+    render();
+  };
+  droppable(head, g);
+  return head;
 }
 
 function render() {
@@ -95,14 +144,16 @@ function render() {
   let order = 0;
   for (const g of groups) {
     const members = accounts.filter(a => (a.group || '') === g);
-    const ids = members.map(a => a.id);
-    const head = el('div', { className: 'row group' },
-      btn(g || 'No group', 'Show only this group', () => { shown.clear(); show(ids, true); }),
-      btn('↗', 'Open group in new window', () => newWindow(ids)));
-    droppable(head, g);
-    if (groups.length > 1 || g) $('list').append(head);
-    for (const a of members) $('list').append(row(a, order++));
+    if (g) $('list').append(header(g, members));
+    for (const a of members) {
+      updatePane(a, order++);
+      if (g && collapsed.has(g)) continue;
+      const r = row(a);
+      if (g) { r.classList.add('member'); r.style.setProperty('--g', members[0].color); }
+      $('list').append(r);
+    }
   }
+  $('bar').classList.toggle('show', picked.size > 0);
   layout();
 }
 
@@ -150,6 +201,8 @@ async function remove(a) {
   await ipcRenderer.invoke('wipe', a.id);
 }
 
+$('mkgroup').onclick = () => askGroup('', name => { regroup([...picked], name); picked.clear(); });
+$('together').onclick = () => { const ids = [...picked]; picked.clear(); only(ids); };
 $('win').onclick = () => newWindow([]);
 const toggle = () => document.body.classList.toggle('mini') ? localStorage.mini = '1' : delete localStorage.mini;
 $('toggle').onclick = toggle;
@@ -169,3 +222,20 @@ $('layout').value = localStorage.layout || 'auto';
 $('layout').onchange = () => { localStorage.layout = $('layout').value; layout(); };
 new ResizeObserver(layout).observe($('grid'));
 render();
+
+function showUpdate(u) {
+  if (!u) return;   // not the installed app
+  const text = {
+    idle: 'Check for updates', latest: 'Up to date', error: 'Update failed, retry',
+    available: `Download ${u.version} (${u.mb} MB)`,
+    downloading: `Downloading ${u.percent}%`, ready: `Restart to install ${u.version}`
+  }[u.state];
+  const b = $('update');
+  b.hidden = false;
+  b.title = text;
+  b.querySelector('.text').textContent = text;
+  b.classList.toggle('new', u.state === 'available' || u.state === 'ready');
+}
+$('update').onclick = () => ipcRenderer.send('update-action');
+ipcRenderer.on('update', (e, u) => showUpdate(u));
+ipcRenderer.invoke('update-state').then(showUpdate);
