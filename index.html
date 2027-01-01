@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src http: https:; style-src 'unsafe-inline'">
+<title>Multi Accounts</title>
+<style>
+:root{color-scheme:light dark;--bg:#e8ecf1;--panel:#fff;--ink:#17212f;--line:#c9d1dc}
+@media(prefers-color-scheme:dark){:root{--bg:#141b26;--panel:#1e2735;--ink:#e8ecf1;--line:#34415a}}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;font:14px system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+button{cursor:pointer}
+aside{width:230px;flex:none;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--panel);border-right:1px solid var(--line);overflow:auto}
+.row{display:flex;gap:6px;align-items:center}
+.row label{flex:1;display:flex;gap:6px;align-items:center;overflow:hidden;white-space:nowrap;border-left:5px solid var(--c);padding-left:6px}
+main{flex:1;min-width:0;display:grid;gap:6px;padding:6px;grid-auto-rows:minmax(320px,1fr);overflow:auto}
+section{display:flex;flex-direction:column;min-width:0;background:var(--panel);border-top:4px solid var(--c)}
+header{display:flex;gap:4px;padding:4px;align-items:center}
+header b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+header button{padding:1px 7px}
+webview{flex:1}
+.off{display:none}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px}
+dialog form{display:grid;gap:10px;width:min(320px,75vw)}
+#toggle{align-self:flex-start;margin:6px 0 0 6px;flex:none}
+body.mini aside{display:none}
+.group{margin:10px 0 6px;font-weight:600}
+.group button{flex:1;text-align:start;border:0}
+.row[draggable]{cursor:grab}
+.over{outline:2px dashed #2f7de1}
+@media(max-width:700px){body{flex-direction:column}aside{width:auto;max-height:35vh;border:0}}
+</style>
+<button id="toggle" title="Show/hide sidebar (Ctrl+B)">☰</button>
+<aside>
+  <button id="add">Add account</button>
+  <button id="win">New window</button>
+  <select id="layout" aria-label="Layout">
+    <option value="auto">Fit to window</option><option value="1">1 column</option>
+    <option value="2">2 columns</option><option value="3">3 columns</option>
+  </select>
+  <div id="list"></div>
+</aside>
+<main id="grid"></main>
+<dialog id="dlg"><form method="dialog">
+  <label>Name <input id="name" required></label>
+  <label>Website <input id="url" required placeholder="web.whatsapp.com"></label>
+  <label>Group <input id="group" list="groups" placeholder="optional"></label><datalist id="groups"></datalist>
+  <label>Color <input id="color" type="color" value="#2f7de1"></label>
+  <div class="row"><button value="ok">Save</button><button value="no" formnovalidate>Cancel</button></div>
+</form></dialog>
+<script src="renderer.js"></script>

@@ -1,0 +1,35 @@
+{
+  "name": "multi-accounts",
+  "version": "3.0.0",
+  "description": "Several accounts of one site, side by side",
+  "author": "me",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "latest",
+    "electron-builder": "latest"
+  },
+  "build": {
+    "appId": "local.multiaccounts",
+    "productName": "Multi Accounts",
+    "files": [
+      "main.js",
+      "index.html",
+      "renderer.js"
+    ],
+    "nsis": {
+      "artifactName": "MultiAccounts-Setup.${ext}",
+      "createDesktopShortcut": "always"
+    },
+    "publish": {
+      "provider": "github",
+      "releaseType": "release"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "latest"
+  }
+}
