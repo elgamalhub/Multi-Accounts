@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "electron": "latest",
-    "electron-builder": "latest"
+    "electron-builder": "^6.3.9"
   },
   "build": {
     "appId": "local.multiaccounts",
