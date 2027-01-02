@@ -18,7 +18,8 @@
     "files": [
       "main.js",
       "index.html",
-      "renderer.js"
+      "renderer.js",
+      "extras.js"
     ],
     "nsis": {
       "artifactName": "MultiAccounts-Setup.${ext}",
@@ -27,9 +28,14 @@
     "publish": {
       "provider": "github",
       "releaseType": "draft"
-    }
+    },
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
+    ]
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "@ghostery/adblocker-electron": "^2.20.7",
+    "ffmpeg-static": "^5.3.0"
   }
 }

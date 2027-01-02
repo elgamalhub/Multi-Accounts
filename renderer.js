@@ -37,6 +37,7 @@ function makePane(a) {
     btn('⟳', 'Reload', () => view.reload()),
     btn('⌂', 'Home', () => view.loadURL(accounts.find(x => x.id === a.id).url)),
     btn('−', 'Zoom out', () => setZoom(-0.1)), btn('+', 'Zoom in', () => setZoom(0.1)), mute,
+    btn('⤓', 'Download video/audio from this page', () => ipcRenderer.send('download', a.id, view.getURL())),
     btn('↗', 'Open in new window', () => newWindow([a.id])),
     btn('—', 'Hide', () => { shown.delete(a.id); focused = null; saveShown(); render(); }),
     btn('⛶', 'Full view / restore', () => { focused = focused === a.id ? null : a.id; render(); })
@@ -239,3 +240,10 @@ function showUpdate(u) {
 $('update').onclick = () => ipcRenderer.send('update-action');
 ipcRenderer.on('update', (e, u) => showUpdate(u));
 ipcRenderer.invoke('update-state').then(showUpdate);
+
+ipcRenderer.on('download-status', (e, text) => {
+  $('dl').hidden = !text;
+  $('dl').title = text;
+  $('dl').querySelector('.text').textContent = text;
+});
+$('dl').onclick = () => ipcRenderer.send('download-cancel');

@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, session, shell, Menu, dialog } = require('electron');
 const path = require('path');
+const extras = require('./extras');
 const web = u => /^https?:\/\//i.test(u);
 const allowed = ['notifications', 'fullscreen', 'media', 'clipboard-sanitized-write'];
 
@@ -50,11 +51,12 @@ app.whenReady().then(() => {
       { label: 'New window', accelerator: 'CmdOrCtrl+N', click: () => createWindow('') },
       { label: 'Show/hide sidebar', accelerator: 'CmdOrCtrl+B',
         click: (i, w) => w && w.webContents.send('sidebar') },
-      { role: 'togglefullscreen' }, { role: 'quit' }
+      extras.adsMenu(), { role: 'togglefullscreen' }, { role: 'quit' }
     ] },
     { role: 'editMenu' }
   ]));
   createWindow();
+  extras.startAdblock().catch(e => console.error('Ad blocker:', e.message));
   if (app.isPackaged) autoUpdate();
 });
 
